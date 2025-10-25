@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Comments Widget</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:auto;background:#fafafa;padding:16px;}
+    h2{text-align:center;margin-top:0}
+    .comment-box{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+    input,textarea{padding:8px;border:1px solid #ccc;border-radius:6px;width:100%;box-sizing:border-box}
+    textarea{min-height:80px;resize:vertical}
+    button{padding:10px 14px;border-radius:6px;border:none;background:#1a73e8;color:white;cursor:pointer}
+    button:hover{background:#155ec0}
+    .comment{border-bottom:1px solid #eee;padding:10px 0}
+    .meta{color:#666;font-size:.9rem;margin-bottom:6px}
+    .status{text-align:center;color:#555;margin:8px 0;}
+  </style>
+</head>
+<body>
+  <h2>Comments</h2>
+  <div class="comment-box">
+    <input id="name" placeholder="Your name (optional)">
+    <textarea id="text" placeholder="Write a comment..."></textarea>
+    <button id="postBtn">Post Comment</button>
+    <div id="status" class="status"></div>
+  </div>
+  <div id="comments"></div>
+
+  <script>
+    // 🔧 Replace with your Apps Script Web App URL
+    const API_URL = "https://script.google.com/macros/s/AKfycbxf0liybX4cMDihYdO--eNNMj9iy6gg6ODbsP3Hpor1BnLTrXrk6VbjDFzZLaXVO7bhrw/exec";
+
+    // 🔧 Auto-generate PAGE_ID from parent page title or URL
+    // If embedding in an iframe, window.parent.document.title may work
+    let PAGE_ID = "defaultpage"; 
+    try {
+      PAGE_ID = window.parent.document.title.replace(/\s+/g,"_").toLowerCase();
+    } catch(e) {
+      console.warn("Cannot access parent document title. Using default PAGE_ID.");
+    }
+
+    const nameEl = document.getElementById("name");
+    const textEl = document.getElementById("text");
+    const postBtn = document.getElementById("postBtn");
+    const commentsEl = document.getElementById("comments");
+    const statusEl = document.getElementById("status");
+
+    async function loadComments(){
+      statusEl.textContent = "Loading comments...";
+      try{
+        const res = await fetch(`${API_URL}?page=${PAGE_ID}`);
+        const data = await res.json();
+        renderComments(data);
+        statusEl.textContent = "";
+      }catch(err){
+        console.error(err);
+        statusEl.textContent = "Failed to load comments.";
+      }
+    }
+
+    async function postComment(){
+      const name = nameEl.value.trim() || "Anonymous";
+      const comment = textEl.value.trim();
+      if(!comment) return alert("Please enter a comment.");
+
+      postBtn.disabled = true;
+      statusEl.textContent = "Posting...";
+      try{
+        await fetch(`${API_URL}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: PAGE_ID, name, comment })
+        });
+        textEl.value = "";
+        await loadComments();
+      }catch(err){
+        console.error(err);
+        alert("Failed to post comment.");
+      }finally{
+        postBtn.disabled = false;
+        statusEl.textContent = "";
+      }
+    }
+
+    function renderComments(list){
+      if(!list.length){
+        commentsEl.innerHTML = "<p style='text-align:center;color:#666'>No comments yet. Be the first!</p>";
+        return;
+      }
+      commentsEl.innerHTML = list
+        .sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp))
+        .map(c=>`
+          <div class="comment">
+            <div class="meta"><strong>${c.name}</strong> — ${new Date(c.timestamp).toLocaleString()}</div>
+            <div>${c.comment.replace(/\n/g,"<br>")}</div>
+          </div>
+        `).join('');
+    }
+
+    postBtn.addEventListener("click", postComment);
+    loadComments();
+  </script>
+</body>
+</html>
